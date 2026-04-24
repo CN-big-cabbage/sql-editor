@@ -956,6 +956,112 @@
             font-size: 11px;
             opacity: 0.8;
         }
+
+        #editorsContainer {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            min-height: 0;
+        }
+
+        /* ── Find / Replace Panel ── */
+        .find-panel {
+            display: none;
+            position: fixed;
+            top: 60px;
+            right: 20px;
+            background: var(--autocomplete-bg);
+            border: 1px solid var(--autocomplete-border);
+            border-radius: 8px;
+            padding: 10px 12px;
+            z-index: 1500;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+            min-width: 380px;
+        }
+        .find-panel.visible { display: block; }
+        .find-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 7px;
+        }
+        .find-row:last-child { margin-bottom: 0; }
+        .find-input {
+            flex: 1;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 13px;
+            padding: 5px 8px;
+            outline: none;
+        }
+        .find-input:focus { border-color: var(--keyword-color); }
+        .find-input.no-match { border-color: #e06c75; background: rgba(224,108,117,0.12); }
+        .find-btn {
+            padding: 5px 9px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            color: var(--text-primary);
+            cursor: pointer;
+            font-size: 12px;
+            white-space: nowrap;
+            transition: all 0.15s;
+            font-family: inherit;
+        }
+        .find-btn:hover { background: var(--tab-hover-bg); border-color: var(--text-secondary); }
+        .find-btn.primary { background: var(--keyword-color); color: white; border-color: transparent; }
+        .find-btn.primary:hover { filter: brightness(1.15); }
+        .find-btn.icon-btn { padding: 4px 8px; font-size: 13px; opacity: 0.7; }
+        .find-btn.icon-btn:hover { opacity: 1; }
+        .find-count { font-size: 12px; color: var(--text-secondary); min-width: 52px; text-align: center; }
+        .find-options {
+            display: flex;
+            gap: 12px;
+            font-size: 12px;
+            color: var(--text-secondary);
+            align-items: center;
+            padding-top: 2px;
+        }
+        .find-options label { display: flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; }
+
+        /* ── Goto Line Panel ── */
+        .goto-panel {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: var(--autocomplete-bg);
+            border: 1px solid var(--autocomplete-border);
+            border-radius: 8px;
+            padding: 18px 22px;
+            z-index: 2000;
+            box-shadow: 0 8px 28px rgba(0,0,0,0.4);
+            min-width: 260px;
+        }
+        .goto-panel.visible { display: block; }
+        .goto-panel h4 { margin-bottom: 12px; font-size: 14px; color: var(--text-primary); font-weight: 500; }
+        .goto-input {
+            width: 100%;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 14px;
+            padding: 7px 10px;
+            outline: none;
+            margin-bottom: 14px;
+        }
+        .goto-input:focus { border-color: var(--keyword-color); }
+        .goto-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+        /* ── Toolbar extras ── */
+        .toolbar-sep { width: 1px; height: 22px; background: var(--border-color); margin: 0 4px; flex-shrink: 0; }
     </style>
 </head>
 <body>
@@ -1009,6 +1115,24 @@
                     </div>
                 </div>
             </div>
+            <div class="toolbar-sep"></div>
+            <div class="config-btn" onclick="openFindPanel(false)" title="查找 (Ctrl+F)">
+                <span>🔍</span><span>查找</span>
+            </div>
+            <div class="config-btn" onclick="openFindPanel(true)" title="替换 (Ctrl+H)">
+                <span>↔</span><span>替换</span>
+            </div>
+            <div class="config-btn" onclick="formatActiveSQL()" title="格式化 SQL (Ctrl+Shift+F)">
+                <span>✨</span><span>格式化</span>
+            </div>
+            <label class="config-btn" title="打开 .sql 文件 (Ctrl+O)">
+                <input type="file" class="config-file-input" id="openSqlFileInput" accept=".sql,.txt" onchange="openSqlFile(event)">
+                <span>📂</span><span>打开</span>
+            </label>
+            <div class="config-btn" onclick="saveActiveToFile()" title="保存当前标签页 (Ctrl+S)">
+                <span>💾</span><span>保存</span>
+            </div>
+            <div class="toolbar-sep"></div>
             <div class="config-btn" onclick="showConfigPanel()" title="配置表结构">
                 <span>⚙️</span>
                 <span>配置</span>
@@ -1028,6 +1152,39 @@
     </div>
     <div class="autocomplete" id="autocomplete"></div>
     <div class="overlay" id="overlay"></div>
+
+    <!-- Find / Replace Panel -->
+    <div class="find-panel" id="findPanel">
+        <div class="find-row">
+            <input class="find-input" id="findInput" placeholder="查找..."
+                   oninput="onFindInput()" onkeydown="handleFindKeydown(event)" autocomplete="off">
+            <span class="find-count" id="findCount"></span>
+            <button class="find-btn icon-btn" onclick="findPrev()" title="上一个 (Shift+Enter)">↑</button>
+            <button class="find-btn icon-btn" onclick="findNext()" title="下一个 (Enter / F3)">↓</button>
+            <button class="find-btn icon-btn" onclick="closeFindPanel()" title="关闭 (Esc)">✕</button>
+        </div>
+        <div class="find-row" id="findReplaceRow" style="display:none">
+            <input class="find-input" id="replaceInput" placeholder="替换为..."
+                   onkeydown="handleReplaceKeydown(event)" autocomplete="off">
+            <button class="find-btn" onclick="replaceOne()">替换</button>
+            <button class="find-btn primary" onclick="replaceAll()">全部替换</button>
+        </div>
+        <div class="find-options">
+            <label><input type="checkbox" id="findCaseSensitive" onchange="onFindInput()"> 区分大小写</label>
+            <label><input type="checkbox" id="findWholeWord" onchange="onFindInput()"> 全词匹配</label>
+        </div>
+    </div>
+
+    <!-- Goto Line Panel -->
+    <div class="goto-panel" id="gotoPanel">
+        <h4>跳转到行</h4>
+        <input class="goto-input" id="gotoInput" type="number" min="1" placeholder="输入行号..."
+               onkeydown="handleGotoKeydown(event)">
+        <div class="goto-actions">
+            <button class="find-btn" onclick="closeGotoPanel()">取消</button>
+            <button class="find-btn primary" onclick="executeGoto()">跳转</button>
+        </div>
+    </div>
     <div class="config-panel" id="configPanel">
         <h3>表结构配置</h3>
         <div class="hint">
@@ -1072,9 +1229,19 @@ orders:id:INTEGER,user_id:INTEGER,amount:DECIMAL(10,2)"></textarea>
             items: [],
             selectedIndex: 0,
             tablePrefix: '',
+            fieldPrefix: '',
             startPosition: 0,
             isTableCompletion: false,
+            isKeywordCompletion: false,
             keywordPosition: 0
+        };
+
+        let findState = {
+            visible: false,
+            isReplace: false,
+            matches: [],
+            currentIndex: -1,
+            term: ''
         };
 
         let resizeState = {
@@ -1137,22 +1304,28 @@ orders:id:INTEGER,user_id:INTEGER,amount:DECIMAL(10,2)"></textarea>
         }
 
         async function loadConfigFile() {
-            try {
-                const response = await fetch('postgresql.cfg');
-                if (response.ok) {
-                    const configStr = await response.text();
-                    tables = parseTableConfig(configStr);
-                    configLoaded = true;
-                    hideWarning();
-                    updateTableList();
-                    updateHighlightForActiveTab();
-                    localStorage.setItem('sqlEditorConfig', configStr);
-                } else {
-                    loadFromLocalStorage();
+            const filenames = ['postgres.cfg', 'postgresql.cfg'];
+            for (const filename of filenames) {
+                try {
+                    const response = await fetch(filename);
+                    if (response.ok) {
+                        const configStr = await response.text();
+                        const parsed = parseTableConfig(configStr);
+                        if (Object.keys(parsed).length > 0) {
+                            tables = parsed;
+                            configLoaded = true;
+                            hideWarning();
+                            updateTableList();
+                            updateHighlightForActiveTab();
+                            localStorage.setItem('sqlEditorConfig', configStr);
+                            return;
+                        }
+                    }
+                } catch (e) {
+                    // try next filename
                 }
-            } catch (e) {
-                loadFromLocalStorage();
             }
+            loadFromLocalStorage();
         }
 
         function loadFromLocalStorage() {
@@ -1617,26 +1790,27 @@ orders:id:INTEGER,user_id:INTEGER,amount:DECIMAL(10,2)"></textarea>
 
             const text = input.value.substring(0, input.selectionStart);
             
-            // 优先检查字段补全（.后缀）
-            const fieldMatch = text.match(/(\w+)\.$/);
+            // 优先检查字段补全（table. 或 table.prefix 格式）
+            const fieldMatch = text.match(/(\w+)\.(\w*)$/);
             if (fieldMatch) {
                 autocompleteState.isTableCompletion = false;
-                
+
                 const prefix = fieldMatch[1].toLowerCase();
+                const fieldPrefix = fieldMatch[2]; // chars typed after dot (may be empty)
                 const aliases = parseAliases(input.value);
-                
+
                 let tableName = null;
                 let isAlias = false;
-                
+
                 if (tables[prefix]) {
                     tableName = prefix;
                 } else if (aliases[prefix]) {
                     tableName = aliases[prefix];
                     isAlias = true;
                 }
-                
+
                 if (tableName) {
-                    showAutocomplete(tableName, input, isAlias ? prefix : null);
+                    showAutocomplete(tableName, input, isAlias ? prefix : null, fieldPrefix);
                 } else {
                     hideAutocomplete();
                 }
@@ -1649,7 +1823,14 @@ orders:id:INTEGER,user_id:INTEGER,amount:DECIMAL(10,2)"></textarea>
                 showTableAutocomplete(tableMatch.prefix, input, tableMatch.keywordPosition);
                 return;
             }
-            
+
+            // 最后检查关键字补全
+            const kwMatch = checkKeywordAutocomplete(text);
+            if (kwMatch) {
+                showKeywordAutocomplete(kwMatch.typed, kwMatch.matched, input);
+                return;
+            }
+
             // 不触发补全
             hideAutocomplete();
         }
@@ -1687,32 +1868,43 @@ orders:id:INTEGER,user_id:INTEGER,amount:DECIMAL(10,2)"></textarea>
             return null;
         }
 
-        function showAutocomplete(tableName, input, aliasName = null) {
+        function showAutocomplete(tableName, input, aliasName = null, fieldPrefix = '') {
             const autocomplete = document.getElementById('autocomplete');
             const fields = tables[tableName];
-            
+
             if (!fields || fields.length === 0) {
                 hideAutocomplete();
                 return;
             }
 
-            autocompleteState.items = fields;
+            const visibleFields = fieldPrefix
+                ? fields.filter(f => f.name.toLowerCase().startsWith(fieldPrefix.toLowerCase()))
+                : fields;
+
+            if (visibleFields.length === 0) {
+                hideAutocomplete();
+                return;
+            }
+
+            autocompleteState.items = visibleFields;
             autocompleteState.selectedIndex = 0;
             autocompleteState.tablePrefix = tableName;
+            autocompleteState.fieldPrefix = fieldPrefix;
+            autocompleteState.isKeywordCompletion = false;
 
             const coords = getCaretCoordinates(input);
             autocomplete.style.top = coords.top + 'px';
             autocomplete.style.left = coords.left + 'px';
             autocomplete.style.display = 'block';
 
-            const tableHeader = aliasName 
+            const tableHeader = aliasName
                 ? `<div class="autocomplete-item" style="font-size: 12px; color: var(--text-secondary); border-bottom: 1px solid var(--border-color);">
                     ${aliasName} → ${tableName}
                    </div>`
                 : '';
 
-            autocomplete.innerHTML = tableHeader + fields.map((field, index) => `
-                <div class="autocomplete-item${index === 0 ? ' selected' : ''}" 
+            autocomplete.innerHTML = tableHeader + visibleFields.map((field, index) => `
+                <div class="autocomplete-item${index === 0 ? ' selected' : ''}"
                      onclick="insertAutocomplete('${field.name}')"
                      data-index="${index}">
                     <span class="autocomplete-field">${field.name}</span>
@@ -1748,6 +1940,7 @@ orders:id:INTEGER,user_id:INTEGER,amount:DECIMAL(10,2)"></textarea>
             autocompleteState.items = matchedTables;
             autocompleteState.selectedIndex = 0;
             autocompleteState.isTableCompletion = true;
+            autocompleteState.isKeywordCompletion = false;
             autocompleteState.keywordPosition = keywordPosition;
             autocompleteState.tablePrefix = '';
 
@@ -1769,7 +1962,7 @@ orders:id:INTEGER,user_id:INTEGER,amount:DECIMAL(10,2)"></textarea>
         }
 
         function selectAutocompleteItem(index) {
-            const items = document.querySelectorAll('.autocomplete-item:not([style])');
+            const items = document.querySelectorAll('.autocomplete-item[data-index]');
             items.forEach(item => item.classList.remove('selected'));
             if (items[index]) {
                 items[index].classList.add('selected');
@@ -1798,36 +1991,44 @@ orders:id:INTEGER,user_id:INTEGER,amount:DECIMAL(10,2)"></textarea>
                     /\bALTER\s+TABLE\s+(\w*)$/i,
                     /\bDROP\s+TABLE\s+(\w*)$/i
                 ];
-                
                 for (let pattern of patterns) {
                     const match = beforeCursor.match(pattern);
                     if (match) {
                         const prefix = match[match.length - 1];
                         const keywordEnd = match.index + match[0].length - prefix.length;
                         const newText = text.substring(0, keywordEnd) + name + text.substring(cursorPos);
-                        
                         input.value = newText;
                         const newCursorPos = keywordEnd + name.length;
                         input.setSelectionRange(newCursorPos, newCursorPos);
-                        
                         const tabId = input.id.replace('input_', '');
                         handleInput(tabId);
                         break;
                     }
                 }
-            } else {
-                // 字段补全：插入到.后面
+            } else if (autocompleteState.isKeywordCompletion) {
+                // 关键字补全：替换光标前的已输入单词
                 const beforeCursor = text.substring(0, cursorPos);
-                const match = beforeCursor.match(/(\w+)\.$/);
-                
+                const match = beforeCursor.match(/([A-Za-z]+)$/);
                 if (match) {
-                    const insertPos = cursorPos;
-                    const newText = text.substring(0, insertPos) + name + text.substring(insertPos);
-                    
+                    const startPos = cursorPos - match[1].length;
+                    const newText = text.substring(0, startPos) + name + ' ' + text.substring(cursorPos);
+                    input.value = newText;
+                    const newPos = startPos + name.length + 1;
+                    input.setSelectionRange(newPos, newPos);
+                    const tabId = input.id.replace('input_', '');
+                    handleInput(tabId);
+                }
+            } else {
+                // 字段补全：替换.后已输入的前缀部分
+                const beforeCursor = text.substring(0, cursorPos);
+                const match = beforeCursor.match(/(\w+)\.(\w*)$/);
+                if (match) {
+                    const typedPrefixLen = match[2].length;
+                    const insertPos = cursorPos - typedPrefixLen;
+                    const newText = text.substring(0, insertPos) + name + text.substring(cursorPos);
                     input.value = newText;
                     const newCursorPos = insertPos + name.length;
                     input.setSelectionRange(newCursorPos, newCursorPos);
-                    
                     const tabId = input.id.replace('input_', '');
                     handleInput(tabId);
                 }
@@ -1838,46 +2039,70 @@ orders:id:INTEGER,user_id:INTEGER,amount:DECIMAL(10,2)"></textarea>
 
         function handleKeydown(event, tabId) {
             const input = document.getElementById(`input_${tabId}`);
-            
-            if ((event.ctrlKey || event.metaKey) && event.key === 'e') {
+            const ctrl = event.ctrlKey || event.metaKey;
+
+            // ── Global shortcuts (always active) ──
+            if (ctrl && event.key === 'f') { event.preventDefault(); openFindPanel(false); return; }
+            if (ctrl && event.key === 'h') { event.preventDefault(); openFindPanel(true); return; }
+            if (ctrl && event.key === 'g') { event.preventDefault(); openGotoPanel(); return; }
+            if (ctrl && event.key === 's') { event.preventDefault(); saveActiveToFile(); return; }
+            if (ctrl && event.key === 'o') { event.preventDefault(); document.getElementById('openSqlFileInput').click(); return; }
+            if (ctrl && event.shiftKey && event.key === 'F') { event.preventDefault(); formatActiveSQL(); return; }
+
+            if (ctrl && event.key === 'e') { event.preventDefault(); duplicatePreviousLine(input, tabId); return; }
+            if (ctrl && event.key === 'd') { event.preventDefault(); deleteCurrentLine(input, tabId); return; }
+
+            if (ctrl && event.key === '/') {
                 event.preventDefault();
-                duplicatePreviousLine(input, tabId);
+                toggleLineComment(tabId);
                 return;
             }
-            
-            if ((event.ctrlKey || event.metaKey) && event.key === 'd') {
-                event.preventDefault();
-                deleteCurrentLine(input, tabId);
-                return;
-            }
-            
+
+            // ── Autocomplete navigation ──
             if (autocompleteState.visible) {
                 if (event.key === 'ArrowDown') {
                     event.preventDefault();
-                    const nextIndex = (autocompleteState.selectedIndex + 1) % autocompleteState.items.length;
-                    selectAutocompleteItem(nextIndex);
+                    selectAutocompleteItem((autocompleteState.selectedIndex + 1) % autocompleteState.items.length);
+                    return;
                 } else if (event.key === 'ArrowUp') {
                     event.preventDefault();
-                    const prevIndex = (autocompleteState.selectedIndex - 1 + autocompleteState.items.length) % autocompleteState.items.length;
-                    selectAutocompleteItem(prevIndex);
+                    selectAutocompleteItem((autocompleteState.selectedIndex - 1 + autocompleteState.items.length) % autocompleteState.items.length);
+                    return;
                 } else if (event.key === 'Enter' || event.key === 'Tab') {
                     event.preventDefault();
                     const selected = autocompleteState.items[autocompleteState.selectedIndex];
-                    if (selected) {
-                        insertAutocomplete(selected.name);
+                    if (selected != null) {
+                        const name = (autocompleteState.isTableCompletion || autocompleteState.isKeywordCompletion)
+                            ? selected : selected.name;
+                        insertAutocomplete(name);
                     }
+                    return;
                 } else if (event.key === 'Escape') {
                     hideAutocomplete();
+                    return;
                 }
             }
 
-            if (event.key === 'Tab' && !autocompleteState.visible) {
+            // ── Tab: block indent / insert spaces ──
+            if (event.key === 'Tab') {
                 event.preventDefault();
-                const start = input.selectionStart;
-                const end = input.selectionEnd;
-                input.value = input.value.substring(0, start) + '  ' + input.value.substring(end);
-                input.selectionStart = input.selectionEnd = start + 2;
-                handleInput(tabId);
+                if (!autocompleteState.visible) {
+                    const hasSelection = input.selectionStart !== input.selectionEnd;
+                    if (hasSelection || event.shiftKey) {
+                        handleBlockIndent(event, input, tabId);
+                    } else {
+                        const s = input.selectionStart;
+                        input.value = input.value.substring(0, s) + '  ' + input.value.substring(s);
+                        input.selectionStart = input.selectionEnd = s + 2;
+                        handleInput(tabId);
+                    }
+                }
+                return;
+            }
+
+            // ── Auto-pair brackets ──
+            if (event.key in PAIR_MAP) {
+                if (handleAutoPair(event, input, tabId)) return;
             }
         }
 
@@ -1931,7 +2156,9 @@ orders:id:INTEGER,user_id:INTEGER,amount:DECIMAL(10,2)"></textarea>
         }
 
         function handleKeyup(event, tabId) {
-            if (!['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(event.key)) {
+            const skip = ['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape',
+                          'Control', 'Meta', 'Alt', 'Shift', 'F'];
+            if (!skip.includes(event.key) && !(event.ctrlKey || event.metaKey)) {
                 checkAutocomplete(tabId);
             }
             updateStatusBar(tabId);
@@ -1951,7 +2178,17 @@ orders:id:INTEGER,user_id:INTEGER,amount:DECIMAL(10,2)"></textarea>
             }
         });
 
-        document.getElementById('overlay').addEventListener('click', hideConfigPanel);
+        document.getElementById('overlay').addEventListener('click', () => {
+            hideConfigPanel();
+            closeGotoPanel();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (findState.visible) closeFindPanel();
+                if (document.getElementById('gotoPanel').classList.contains('visible')) closeGotoPanel();
+            }
+        }, true);
 
         function initResizeHandles() {
             const handles = document.querySelectorAll('.resize-handle');
@@ -2056,6 +2293,440 @@ orders:id:INTEGER,user_id:INTEGER,amount:DECIMAL(10,2)"></textarea>
             } catch (e) {
                 console.warn('Failed to load editor height:', e);
             }
+        }
+
+        // ═══════════════════════════════════════════════
+        // 1. Find / Replace
+        // ═══════════════════════════════════════════════
+        function openFindPanel(replaceMode) {
+            const panel = document.getElementById('findPanel');
+            const replRow = document.getElementById('findReplaceRow');
+            findState.isReplace = replaceMode;
+            replRow.style.display = replaceMode ? 'flex' : 'none';
+            panel.classList.add('visible');
+            findState.visible = true;
+            const fi = document.getElementById('findInput');
+            fi.focus();
+            fi.select();
+            if (fi.value) onFindInput();
+        }
+
+        function closeFindPanel() {
+            document.getElementById('findPanel').classList.remove('visible');
+            findState.visible = false;
+            findState.matches = [];
+            findState.currentIndex = -1;
+            findState.term = '';
+            document.getElementById('findCount').textContent = '';
+            document.getElementById('findInput').classList.remove('no-match');
+            const input = document.querySelector('.editor-wrapper.active .sql-input');
+            if (input) input.focus();
+        }
+
+        function escapeRegex(str) {
+            return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        }
+
+        function buildFindRegex(term) {
+            const caseSensitive = document.getElementById('findCaseSensitive').checked;
+            const wholeWord = document.getElementById('findWholeWord').checked;
+            const pattern = wholeWord ? `\\b${escapeRegex(term)}\\b` : escapeRegex(term);
+            const flags = caseSensitive ? 'g' : 'gi';
+            return new RegExp(pattern, flags);
+        }
+
+        function onFindInput() {
+            const term = document.getElementById('findInput').value;
+            findState.term = term;
+            if (!term) {
+                findState.matches = [];
+                findState.currentIndex = -1;
+                document.getElementById('findCount').textContent = '';
+                document.getElementById('findInput').classList.remove('no-match');
+                return;
+            }
+            const input = document.querySelector('.editor-wrapper.active .sql-input');
+            if (!input) return;
+            const re = buildFindRegex(term);
+            const text = input.value;
+            findState.matches = [];
+            let m;
+            while ((m = re.exec(text)) !== null) {
+                findState.matches.push({ start: m.index, end: m.index + m[0].length });
+                if (re.lastIndex === m.index) re.lastIndex++;
+            }
+            const noMatch = findState.matches.length === 0;
+            document.getElementById('findInput').classList.toggle('no-match', noMatch);
+            if (findState.matches.length > 0) {
+                findState.currentIndex = 0;
+                navigateToMatch(findState.currentIndex, input);
+            } else {
+                findState.currentIndex = -1;
+            }
+            updateFindCount();
+        }
+
+        function navigateToMatch(index, input) {
+            const match = findState.matches[index];
+            if (!match) return;
+            input.focus();
+            input.setSelectionRange(match.start, match.end);
+            const linesBefore = input.value.substring(0, match.start).split('\n').length;
+            const lineHeight = 22;
+            input.scrollTop = Math.max(0, (linesBefore - 4) * lineHeight);
+        }
+
+        function findNext() {
+            if (!findState.term) { onFindInput(); return; }
+            if (findState.matches.length === 0) return;
+            findState.currentIndex = (findState.currentIndex + 1) % findState.matches.length;
+            const input = document.querySelector('.editor-wrapper.active .sql-input');
+            if (input) navigateToMatch(findState.currentIndex, input);
+            updateFindCount();
+        }
+
+        function findPrev() {
+            if (findState.matches.length === 0) return;
+            findState.currentIndex = (findState.currentIndex - 1 + findState.matches.length) % findState.matches.length;
+            const input = document.querySelector('.editor-wrapper.active .sql-input');
+            if (input) navigateToMatch(findState.currentIndex, input);
+            updateFindCount();
+        }
+
+        function replaceOne() {
+            const replacement = document.getElementById('replaceInput').value;
+            if (findState.currentIndex < 0 || findState.matches.length === 0) return;
+            const input = document.querySelector('.editor-wrapper.active .sql-input');
+            if (!input) return;
+            const match = findState.matches[findState.currentIndex];
+            const newText = input.value.substring(0, match.start) + replacement + input.value.substring(match.end);
+            input.value = newText;
+            const tabId = input.id.replace('input_', '');
+            const tab = tabs.find(t => t.id === tabId);
+            if (tab) { tab.content = newText; saveState(); }
+            updateLineNumbers(tabId);
+            updateHighlight(tabId);
+            onFindInput();
+        }
+
+        function replaceAll() {
+            const term = document.getElementById('findInput').value;
+            const replacement = document.getElementById('replaceInput').value;
+            if (!term) return;
+            const input = document.querySelector('.editor-wrapper.active .sql-input');
+            if (!input) return;
+            const re = buildFindRegex(term);
+            const newText = input.value.replace(re, replacement);
+            input.value = newText;
+            const tabId = input.id.replace('input_', '');
+            const tab = tabs.find(t => t.id === tabId);
+            if (tab) { tab.content = newText; saveState(); }
+            updateLineNumbers(tabId);
+            updateHighlight(tabId);
+            onFindInput();
+        }
+
+        function updateFindCount() {
+            const el = document.getElementById('findCount');
+            if (findState.matches.length === 0) {
+                el.textContent = findState.term ? '无匹配' : '';
+            } else {
+                el.textContent = `${findState.currentIndex + 1} / ${findState.matches.length}`;
+            }
+        }
+
+        function handleFindKeydown(event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                event.shiftKey ? findPrev() : findNext();
+            } else if (event.key === 'Escape') {
+                closeFindPanel();
+            }
+        }
+
+        function handleReplaceKeydown(event) {
+            if (event.key === 'Enter') { event.preventDefault(); replaceOne(); }
+            else if (event.key === 'Escape') { closeFindPanel(); }
+        }
+
+        // ═══════════════════════════════════════════════
+        // 2. Comment Toggle (Ctrl+/)
+        // ═══════════════════════════════════════════════
+        function toggleLineComment(tabId) {
+            const input = document.getElementById(`input_${tabId}`);
+            if (!input) return;
+            const text = input.value;
+            const selStart = input.selectionStart;
+            const selEnd = input.selectionEnd;
+
+            const lineStart = text.lastIndexOf('\n', selStart - 1) + 1;
+            const lineEnd = selEnd > selStart
+                ? (text.indexOf('\n', selEnd - 1) === -1 ? text.length : text.indexOf('\n', selEnd - 1))
+                : (text.indexOf('\n', selStart) === -1 ? text.length : text.indexOf('\n', selStart));
+            const block = text.substring(lineStart, lineEnd);
+            const lines = block.split('\n');
+
+            const allCommented = lines.every(l => l.trimStart().startsWith('--'));
+            const newLines = allCommented
+                ? lines.map(l => l.replace(/^(\s*)--\s?/, '$1'))
+                : lines.map(l => '-- ' + l);
+
+            const newBlock = newLines.join('\n');
+            const delta = newBlock.length - block.length;
+            input.value = text.substring(0, lineStart) + newBlock + text.substring(lineEnd);
+            input.setSelectionRange(selStart, selEnd + delta);
+            handleInput(tabId);
+        }
+
+        // ═══════════════════════════════════════════════
+        // 3. Open / Save .sql files (Ctrl+O / Ctrl+S)
+        // ═══════════════════════════════════════════════
+        function saveActiveToFile() {
+            if (!activeTabId) return;
+            const tab = tabs.find(t => t.id === activeTabId);
+            if (!tab) return;
+            const blob = new Blob([tab.content], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = (tab.name.endsWith('.sql') ? tab.name : tab.name + '.sql');
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function openSqlFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const content = e.target.result;
+                if (!activeTabId) addTab();
+                const input = document.getElementById(`input_${activeTabId}`);
+                const tab = tabs.find(t => t.id === activeTabId);
+                if (tab) {
+                    tab.name = file.name.replace(/\.sql$/i, '');
+                    tab.content = content;
+                    saveState();
+                }
+                if (input) {
+                    input.value = content;
+                    handleInput(activeTabId);
+                }
+                renderTabs();
+                activateTab(activeTabId);
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        // ═══════════════════════════════════════════════
+        // 4. SQL Keyword Autocomplete
+        // ═══════════════════════════════════════════════
+        function checkKeywordAutocomplete(text) {
+            const match = text.match(/\b([A-Za-z]{2,})$/);
+            if (!match) return null;
+            const typed = match[1].toUpperCase();
+            if (keywords.includes(typed)) return null;
+            const matched = keywords.filter(k => k.startsWith(typed));
+            if (matched.length === 0) return null;
+            return { typed, matched };
+        }
+
+        function showKeywordAutocomplete(typed, matched, input) {
+            const autocomplete = document.getElementById('autocomplete');
+            autocompleteState.items = matched;
+            autocompleteState.selectedIndex = 0;
+            autocompleteState.isTableCompletion = false;
+            autocompleteState.isKeywordCompletion = true;
+
+            const coords = getCaretCoordinates(input);
+            autocomplete.style.top = coords.top + 'px';
+            autocomplete.style.left = coords.left + 'px';
+            autocomplete.style.display = 'block';
+
+            autocomplete.innerHTML = matched.map((kw, index) => `
+                <div class="autocomplete-item${index === 0 ? ' selected' : ''}"
+                     onclick="insertAutocomplete('${kw}')"
+                     data-index="${index}">
+                    <span class="autocomplete-field">${kw}</span>
+                    <span class="autocomplete-type">KEYWORD</span>
+                </div>
+            `).join('');
+
+            autocompleteState.visible = true;
+        }
+
+        // ═══════════════════════════════════════════════
+        // 5. SQL Formatter
+        // ═══════════════════════════════════════════════
+        function formatActiveSQL() {
+            if (!activeTabId) return;
+            const input = document.getElementById(`input_${activeTabId}`);
+            if (!input) return;
+            const formatted = formatSQL(input.value);
+            input.value = formatted;
+            handleInput(activeTabId);
+            input.focus();
+        }
+
+        function formatSQL(sql) {
+            if (!sql.trim()) return sql;
+
+            // Preserve string literals and line comments
+            const saved = [];
+            let s = sql
+                .replace(/--[^\n]*/g, m => { saved.push(m); return `\x00${saved.length-1}\x00`; })
+                .replace(/'(?:[^'\\]|\\.)*'/g, m => { saved.push(m); return `\x00${saved.length-1}\x00`; });
+
+            // Flatten
+            s = s.replace(/\s+/g, ' ').trim();
+
+            // Uppercase SQL keywords (single-word)
+            keywords.forEach(kw => {
+                s = s.replace(new RegExp(`\\b${kw}\\b`, 'gi'), kw);
+            });
+
+            // Normalize multi-word keywords
+            const multiKws = [
+                ['GROUP\\s+BY', 'GROUP BY'], ['ORDER\\s+BY', 'ORDER BY'],
+                ['INSERT\\s+INTO', 'INSERT INTO'], ['DELETE\\s+FROM', 'DELETE FROM'],
+                ['UNION\\s+ALL', 'UNION ALL'], ['IS\\s+NOT\\s+NULL', 'IS NOT NULL'],
+                ['IS\\s+NULL', 'IS NULL'], ['NOT\\s+NULL', 'NOT NULL'],
+                ['INNER\\s+JOIN', 'INNER JOIN'],
+                ['LEFT\\s+(?:OUTER\\s+)?JOIN', 'LEFT JOIN'],
+                ['RIGHT\\s+(?:OUTER\\s+)?JOIN', 'RIGHT JOIN'],
+                ['FULL\\s+(?:OUTER\\s+)?JOIN', 'FULL JOIN'],
+                ['CROSS\\s+JOIN', 'CROSS JOIN'],
+                ['PRIMARY\\s+KEY', 'PRIMARY KEY'], ['FOREIGN\\s+KEY', 'FOREIGN KEY'],
+                ['NULLS\\s+FIRST', 'NULLS FIRST'], ['NULLS\\s+LAST', 'NULLS LAST']
+            ];
+            multiKws.forEach(([pat, rep]) => {
+                s = s.replace(new RegExp(`\\b${pat}\\b`, 'gi'), rep);
+            });
+
+            // Break before major clauses (longest first to avoid partial matches)
+            const breakKws = [
+                'INNER JOIN', 'LEFT JOIN', 'RIGHT JOIN', 'FULL JOIN', 'CROSS JOIN',
+                'GROUP BY', 'ORDER BY', 'UNION ALL',
+                'FROM', 'WHERE', 'HAVING', 'LIMIT', 'OFFSET',
+                'SET', 'VALUES', 'RETURNING', 'UNION', 'ON'
+            ];
+            breakKws.forEach(kw => {
+                const re = new RegExp(`(\\S)\\s+(${kw.replace(' ', '\\s+')})\\b`, 'g');
+                s = s.replace(re, `$1\n${kw}`);
+            });
+
+            // AND / OR — indent under WHERE/HAVING/ON
+            s = s.replace(/\s+\b(AND|OR)\b/g, '\n  $1');
+
+            // Trim lines and remove blanks
+            const lines = s.split('\n').map(l => l.trim()).filter(l => l);
+            s = lines.join('\n');
+
+            // Restore saved literals
+            s = s.replace(/\x00(\d+)\x00/g, (_, i) => saved[parseInt(i)]);
+            return s;
+        }
+
+        // ═══════════════════════════════════════════════
+        // 6. Go to Line (Ctrl+G)
+        // ═══════════════════════════════════════════════
+        function openGotoPanel() {
+            const panel = document.getElementById('gotoPanel');
+            const overlay = document.getElementById('overlay');
+            panel.classList.add('visible');
+            overlay.classList.add('visible');
+            const gi = document.getElementById('gotoInput');
+            gi.value = '';
+            gi.focus();
+        }
+
+        function closeGotoPanel() {
+            document.getElementById('gotoPanel').classList.remove('visible');
+            document.getElementById('overlay').classList.remove('visible');
+            const input = document.querySelector('.editor-wrapper.active .sql-input');
+            if (input) input.focus();
+        }
+
+        function executeGoto() {
+            const lineNum = parseInt(document.getElementById('gotoInput').value, 10);
+            if (isNaN(lineNum) || lineNum < 1) { closeGotoPanel(); return; }
+            closeGotoPanel();
+            const input = document.querySelector('.editor-wrapper.active .sql-input');
+            if (!input) return;
+            const lines = input.value.split('\n');
+            const targetLine = Math.min(lineNum, lines.length) - 1;
+            let pos = 0;
+            for (let i = 0; i < targetLine; i++) pos += lines[i].length + 1;
+            input.focus();
+            input.setSelectionRange(pos, pos + lines[targetLine].length);
+            const lineHeight = 22;
+            input.scrollTop = Math.max(0, (targetLine - 4) * lineHeight);
+            if (activeTabId) { updateLineNumbers(activeTabId); updateStatusBar(activeTabId); }
+        }
+
+        function handleGotoKeydown(event) {
+            if (event.key === 'Enter') { event.preventDefault(); executeGoto(); }
+            else if (event.key === 'Escape') { closeGotoPanel(); }
+        }
+
+        // ═══════════════════════════════════════════════
+        // 7. Auto-pair brackets
+        // ═══════════════════════════════════════════════
+        const PAIR_MAP = { '(': ')', '[': ']' };
+        const PAIR_CLOSE = new Set([')', ']']);
+
+        function handleAutoPair(event, input, tabId) {
+            const ch = event.key;
+            if (!(ch in PAIR_MAP)) return false;
+            event.preventDefault();
+            const close = PAIR_MAP[ch];
+            const start = input.selectionStart;
+            const end = input.selectionEnd;
+            const text = input.value;
+            if (start !== end) {
+                const wrapped = text.substring(0, start) + ch + text.substring(start, end) + close + text.substring(end);
+                input.value = wrapped;
+                input.setSelectionRange(start + 1, end + 1);
+            } else {
+                const inserted = text.substring(0, start) + ch + close + text.substring(start);
+                input.value = inserted;
+                input.setSelectionRange(start + 1, start + 1);
+            }
+            handleInput(tabId);
+            return true;
+        }
+
+        // ═══════════════════════════════════════════════
+        // 8. Block indent / unindent helper
+        // ═══════════════════════════════════════════════
+        function handleBlockIndent(event, input, tabId) {
+            const text = input.value;
+            const selStart = input.selectionStart;
+            const selEnd = input.selectionEnd;
+
+            // Find the first and last line boundaries
+            const lineStart = text.lastIndexOf('\n', selStart - 1) + 1;
+            const afterEnd = selEnd > selStart ? selEnd - 1 : selStart;
+            const lineEnd = text.indexOf('\n', afterEnd);
+            const blockEnd = lineEnd === -1 ? text.length : lineEnd;
+            const block = text.substring(lineStart, blockEnd);
+            const lines = block.split('\n');
+
+            let newLines;
+            if (event.shiftKey) {
+                newLines = lines.map(l =>
+                    l.startsWith('  ') ? l.substring(2) :
+                    l.startsWith(' ') ? l.substring(1) : l
+                );
+            } else {
+                newLines = lines.map(l => '  ' + l);
+            }
+
+            const newBlock = newLines.join('\n');
+            input.value = text.substring(0, lineStart) + newBlock + text.substring(blockEnd);
+            input.setSelectionRange(lineStart, lineStart + newBlock.length);
+            handleInput(tabId);
         }
 
         init();
