@@ -47,7 +47,7 @@ python3 -m http.server 8080
 表名:字段1:类型1,字段2:类型2,字段3:类型3
 ```
 
-以 `#` 开头的行为注释，会被忽略。
+以 `#` 开头的行为注释，会被忽略。类型中的括号（如 `DECIMAL(10,2)`、`VARCHAR(100)`）不影响解析，可完整书写。
 
 ### 示例
 
@@ -56,7 +56,7 @@ python3 -m http.server 8080
 users:id:INTEGER,name:VARCHAR(100),email:VARCHAR(255),created_at:TIMESTAMP,status:VARCHAR(20)
 
 # 订单表
-orders:id:INTEGER,user_id:INTEGER,amount:DECIMAL(10,2),status:VARCHAR(20),created_at:TIMESTAMP
+orders:id:INTEGER,user_id:INTEGER,amount:DECIMAL(10,2),status:VARCHAR(20),created_at:TIMESTAMP,updated_at:TIMESTAMP
 
 # 商品表
 products:id:INTEGER,name:VARCHAR(200),price:DECIMAL(10,2),category:VARCHAR(50),stock:INTEGER
@@ -67,7 +67,7 @@ products:id:INTEGER,name:VARCHAR(200),price:DECIMAL(10,2),category:VARCHAR(50),s
 | 方式 | 操作 |
 |------|------|
 | 自动加载 | 使用本地服务器时，启动后自动读取同目录的配置文件 |
-| 手动导入 | 点击工具栏 **📁 加载** 按钮，选择本地 `.cfg` 文件 |
+| 手动导入 | 点击工具栏 **📁 打开** 按钮，选择本地 `.cfg` 文件 |
 | 界面配置 | 点击工具栏 **⚙️ 配置** 按钮，在弹窗中编辑表结构，保存后自动下载配置文件 |
 
 配置加载成功后，底部状态栏会显示已识别的表名列表。
@@ -124,57 +124,14 @@ OR▌    -- 候选：ORDER、OR
 
 ---
 
-## 查找与替换
-
-点击工具栏 **🔍 查找** 或按 `Ctrl+F`，在编辑器右上角弹出查找面板：
-
-- 实时显示匹配数量（如 `2 / 5`）
-- `↑` / `↓` 按钮在匹配项之间导航，`Enter` 下一个，`Shift+Enter` 上一个
-- **区分大小写** 和 **全词匹配** 选项
-- `Esc` 关闭面板，焦点自动回到编辑器
-
-点击工具栏 **↔ 替换** 或按 `Ctrl+H`，展开替换行：
-
-- **替换**：替换当前选中的匹配项并跳到下一个
-- **全部替换**：一次性替换全部匹配项
-
----
-
-## SQL 格式化
-
-点击工具栏 **✨ 格式化** 或按 `Ctrl+Shift+F`，对当前 tab 中的 SQL 进行格式化：
-
-- 所有 SQL 关键字转为大写
-- `FROM`、`WHERE`、`JOIN`、`GROUP BY`、`ORDER BY`、`HAVING`、`LIMIT` 等子句各占一行
-- `AND` / `OR` 在 WHERE 条件下自动缩进 2 格
-- 字符串字面量内容不受影响
-
-**格式化前：**
-```sql
-select u.id,u.name,o.amount from users u left join orders o on u.id=o.user_id where u.status='active' and o.amount>100 order by o.amount desc
-```
-
-**格式化后：**
-```sql
-SELECT u.id,u.name,o.amount
-FROM users u
-LEFT JOIN orders o
-  ON u.id=o.user_id
-WHERE u.status='active'
-  AND o.amount>100
-ORDER BY o.amount desc
-```
-
----
-
 ## 文件操作
 
 | 操作 | 按钮 | 快捷键 |
 |------|------|--------|
-| 打开 `.sql` 文件到当前 tab | **📂 打开** | `Ctrl+O` |
-| 将当前 tab 保存为 `.sql` 文件 | **💾 保存** | `Ctrl+S` |
+| 打开 `.sql` 文件到新标签页 | **📂 打开** | `Ctrl+O` |
+| 将当前标签页保存为 `.sql` 文件 | **💾 保存** | `Ctrl+S` |
 
-打开文件时，文件名会自动设置为当前 tab 的名称。
+打开文件时，文件名会自动设置为标签页名称。支持一次选择多个文件，每个文件会在独立标签页中打开。
 
 ---
 
@@ -183,13 +140,14 @@ ORDER BY o.amount desc
 - 点击工具栏右侧的 **+** 新建标签页
 - 点击标签页上的 **×** 关闭标签页（至少保留一个）
 - **双击**标签页名称可重命名
+- 标签页超过 5 个时，左侧自动出现**侧边栏**，方便在大量标签页间切换
 - 所有标签页内容自动保存到浏览器本地存储，刷新页面不丢失
 
 ---
 
 ## 主题切换
 
-点击工具栏的 **🎨 主题** 按钮，可在 7 种主题之间切换：
+点击工具栏的 **🎨 主题** 按钮，可在 15 种主题之间切换：
 
 | 主题 | 风格 |
 |------|------|
@@ -200,6 +158,14 @@ ORDER BY o.amount desc
 | 暗蓝 | GitHub 深色风格 |
 | 暗紫 | 紫色深色 |
 | 高对比 | 高对比度无障碍 |
+| 克兰因蓝 | 经典蓝调深色 |
+| 蒂芙尼蓝 | 清新薄荷蓝 |
+| 爱马仕橙 | 温暖橙棕 |
+| 中国红 | 中式朱红深色 |
+| 帝王黄 | 金黄暖色 |
+| 牛油果绿 | 自然橄榄绿 |
+| 玫瑰粉 | 柔和粉色 |
+| 摩卡棕 | 咖啡深棕 |
 
 主题选择会自动保存，下次打开仍生效。
 
@@ -211,8 +177,9 @@ ORDER BY o.amount desc
 
 | 快捷键 | 功能 |
 |--------|------|
-| `Ctrl+E` / `⌘+E` | 复制上一行到当前行 |
-| `Ctrl+D` / `⌘+D` | 删除当前行 |
+| `Ctrl+D` / `⌘+D` | 复制上一行到当前行，光标移至行尾 |
+| `Ctrl+E` / `⌘+E` | 清空当前行内容；若当前行已为空则删除该行 |
+| `Ctrl+Z` / `⌘+Z` | 撤销 |
 | `Ctrl+/` / `⌘+/` | 切换行注释（`--`），支持多行选中 |
 | `Tab`（无补全时） | 插入 2 个空格缩进 |
 | `Tab`（有选中内容） | 对所有选中行增加缩进 |
@@ -223,23 +190,20 @@ ORDER BY o.amount desc
 
 | 快捷键 | 功能 |
 |--------|------|
-| `Ctrl+F` / `⌘+F` | 打开查找面板 |
-| `Ctrl+H` / `⌘+H` | 打开替换面板 |
 | `Ctrl+G` / `⌘+G` | 跳转到指定行号 |
 
-### 文件与格式
+### 文件
 
 | 快捷键 | 功能 |
 |--------|------|
-| `Ctrl+S` / `⌘+S` | 保存当前 tab 为 `.sql` 文件 |
+| `Ctrl+S` / `⌘+S` | 保存当前标签页为 `.sql` 文件 |
 | `Ctrl+O` / `⌘+O` | 打开 `.sql` 文件 |
-| `Ctrl+Shift+F` / `⌘+Shift+F` | 格式化当前 SQL |
 
 ---
 
 ## 编辑器大小调整
 
-拖动编辑区底部的 **拖拽条**，可上下调整编辑区高度。调整后的高度自动保存，刷新页面仍保持。
+拖动编辑区底部的**拖拽条**，可上下调整编辑区高度。调整后的高度自动保存，刷新页面仍保持。
 
 ---
 
@@ -248,6 +212,7 @@ ORDER BY o.amount desc
 编辑器底部状态栏实时显示：
 
 - **光标位置**：当前所在行号和列号（如 `Line 5, Col 12`）
+- **常用快捷键提示**：`Ctrl+D`、`Ctrl+E`、`Ctrl+Z`、`Ctrl+/`、`Ctrl+G`
 - **已加载表**：当前识别到的所有表名
 
 ---
